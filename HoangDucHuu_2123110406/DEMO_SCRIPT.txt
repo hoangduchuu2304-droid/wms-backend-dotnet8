@@ -1,0 +1,135 @@
+SCRIPT DEMO / BAO VE WMS BACKEND
+=================================
+
+1. Mo dau
+- Day la backend ASP.NET Core Web API mo phong he thong quan ly kho WMS.
+- He thong ho tro cac nghiep vu chinh: nhap kho, xuat kho, chuyen kho, dieu chinh ton kho.
+- Ngoai ra, he thong co JWT authentication, refresh token, role-based authorization, audit log, idempotency va KPI.
+
+2. Trinh bay nhanh kien truc
+- Project duoc tach thanh cac lop chinh: Controller, Service, Data, DTO, Middleware.
+- Controller tiep nhan request.
+- Service xu ly nghiep vu.
+- EF Core + SQL Server dung de luu tru du lieu.
+- Middleware xu ly log, idempotency va exception toan cuc.
+
+3. Demo dang nhap va phan quyen
+Buoc demo:
+- Goi POST /api/Auth/login voi tai khoan admin / 123456.
+Ky vong:
+- He thong tra ve accessToken va refreshToken.
+Noi khi demo:
+- Day la lop xac thuc dung JWT.
+- Sau khi login thanh cong, em dung accessToken de authorize cac API can bao mat.
+
+4. Demo tao du lieu master
+Buoc demo:
+- Tao 2 Product.
+- Tao 2 Warehouse.
+- Tao 2 Location, moi kho 1 vi tri luu tru.
+- Tao 1 Batch cho product 1.
+Ky vong:
+- Du lieu duoc tao thanh cong, tra ve id tuong ung.
+Noi khi demo:
+- Day la du lieu nen de phuc vu cac nghiep vu kho.
+- Warehouse la kho tong, Location la vi tri trong kho, Batch dung de quan ly lo hang.
+
+5. Demo nghiep vu Inbound Order
+Buoc demo:
+- Tao Inbound Order voi 2 line san pham.
+- Confirm.
+- Receive.
+- Complete.
+- Goi InventoryItems de kiem tra ton kho.
+Ky vong:
+- Status chuyen lan luot: Draft -> Confirmed -> Receiving/Putaway -> Completed.
+- Inventory tang len dung theo so luong nhap.
+Noi khi demo:
+- Inbound mo phong nghiep vu nhap hang vao kho.
+- Sau khi receive, he thong tao ton kho va sinh stock transaction inbound.
+
+6. Demo nghiep vu Outbound Order
+Buoc demo:
+- Tao Outbound Order.
+- Confirm.
+- Allocate.
+- Ship.
+- Complete.
+- Goi lai InventoryItems de kiem tra ton kho.
+Ky vong:
+- Status chuyen: Draft -> Confirmed -> Allocated -> Shipped -> Completed.
+- ReservedQuantity tang khi allocate.
+- Quantity giam khi ship.
+Noi khi demo:
+- Allocate la buoc giu ton.
+- Ship la buoc tru ton thuc te.
+- He thong co kiem tra ton kha dung truoc khi xuat.
+
+7. Demo nghiep vu Transfer Order
+Buoc demo:
+- Tao Transfer Order tu warehouse 1 sang warehouse 2.
+- Confirm.
+- Ship.
+- Complete.
+- Kiem tra InventoryItems tai warehouse 2.
+Ky vong:
+- Ton kho giam o kho nguon va tang o kho dich.
+- Status chuyen: Draft -> Confirmed -> InTransit -> Completed.
+Noi khi demo:
+- Day la nghiep vu chuyen kho noi bo.
+- Khi complete, he thong tao ton kho tai kho dich.
+
+8. Demo nghiep vu Adjustment
+Buoc demo:
+- Tao Adjustment Document.
+- Approve.
+- Complete.
+Ky vong:
+- Ton kho duoc dieu chinh theo quantityDelta.
+Noi khi demo:
+- Nghiep vu nay dung khi canh chinh so lieu ton kho sau kiem ke hoac xu ly sai lech.
+
+9. Demo truy vet va bao cao
+Buoc demo:
+- Goi GET /api/StockTransactions.
+- Goi GET /api/Kpi/inventory.
+Ky vong:
+- Xem duoc lich su bien dong kho.
+- Xem cac chi so tong quan nhu ton hien tai, ton giu cho xuat, ty le hoan thanh don, lead time trung binh.
+Noi khi demo:
+- Day la phan giup quan ly theo doi van hanh kho va kiem soat nghiep vu.
+
+10. Demo negative case de the hien validation
+Buoc demo:
+- Tao lai Inbound Order trung order number.
+- Tao Outbound Order co duplicate product line.
+- Tao user voi role khong hop le.
+Ky vong:
+- He thong tra ve loi 400/409 voi thong diep ro rang.
+Noi khi demo:
+- Em co bo sung validation o service layer de tranh du lieu rac va sai nghiep vu.
+- Cac rule nhu duplicate order number, duplicate line, invalid role deu duoc chan tu som.
+
+11. Demo refresh token va logout
+Buoc demo:
+- Goi POST /api/Auth/refresh.
+- Goi POST /api/Auth/logout.
+Ky vong:
+- Refresh sinh access token moi.
+- Logout revoke refresh token hien tai.
+Noi khi demo:
+- Em co ho tro refresh token de giu phien dang nhap.
+- Khi logout, refresh token se bi vo hieu hoa de tang bao mat.
+
+12. Ket thuc / tong ket
+Noi ket:
+- Backend nay khong chi CRUD ma da mo phong theo luong nghiep vu WMS.
+- He thong da co auth, role, middleware, audit log, idempotency, transaction, test va KPI.
+- Em cung da refactor de code sach hon: tach constants, service result, mapper rieng, giam controller query truc tiep DbContext, bo sung test va .gitignore.
+
+13. Meo demo de tranh loi
+- Chay database update truoc khi demo.
+- Login truoc, copy access token vao Authorize.
+- Chay dung thu tu: master data -> inbound -> outbound -> transfer -> adjustment -> KPI.
+- Neu database da co du lieu cu, doi order number / sku code / batch number de tranh trung.
+- Neu can nhanh, dung file .http hoac Postman collection da tao san.

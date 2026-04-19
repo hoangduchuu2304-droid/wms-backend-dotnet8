@@ -1,0 +1,303 @@
+{
+  "info": {
+    "name": "HoangDucHuu WMS API",
+    "_postman_id": "7f92770d-4e1f-4c4f-9a7a-2123110406wms",
+    "description": "Postman collection test full flow WMS backend: auth, master data, inbound, outbound, transfer, adjustment, KPI.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5230" },
+    { "key": "username", "value": "admin" },
+    { "key": "password", "value": "123456" },
+    { "key": "accessToken", "value": "" },
+    { "key": "refreshToken", "value": "" },
+    { "key": "product1Id", "value": "1" },
+    { "key": "product2Id", "value": "2" },
+    { "key": "warehouse1Id", "value": "1" },
+    { "key": "warehouse2Id", "value": "2" },
+    { "key": "location1Id", "value": "1" },
+    { "key": "location2Id", "value": "2" },
+    { "key": "batch1Id", "value": "1" },
+    { "key": "inboundOrderId", "value": "1" },
+    { "key": "outboundOrderId", "value": "1" },
+    { "key": "transferOrderId", "value": "1" },
+    { "key": "adjustmentDocumentId", "value": "1" },
+    { "key": "inventoryItemId", "value": "3" }
+  ],
+  "item": [
+    {
+      "name": "1. Auth",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/Auth/login", "host": ["{{baseUrl}}"], "path": ["api", "Auth", "login"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Login success', function () { pm.response.to.have.status(200); });",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('accessToken', data.accessToken);",
+                  "pm.collectionVariables.set('refreshToken', data.refreshToken);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh Token",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/Auth/refresh", "host": ["{{baseUrl}}"], "path": ["api", "Auth", "refresh"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Refresh success', function () { pm.response.to.have.status(200); });",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('accessToken', data.accessToken);",
+                  "pm.collectionVariables.set('refreshToken', data.refreshToken);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/Auth/logout", "host": ["{{baseUrl}}"], "path": ["api", "Auth", "logout"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Master Data",
+      "item": [
+        {
+          "name": "Create Product 1",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/Product", "host": ["{{baseUrl}}"], "path": ["api", "Product"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skuCode\": \"SKU-IPHONE-001\",\n  \"name\": \"iPhone 15 Pro Max 256GB\",\n  \"unitOfMeasure\": \"PCS\",\n  \"isActive\": true\n}"
+            }
+          },
+          "event": [{"listen":"test","script":{"exec":["if (pm.response.code === 201) { pm.collectionVariables.set('product1Id', pm.response.json().id); }"],"type":"text/javascript"}}]
+        },
+        {
+          "name": "Create Product 2",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/Product", "host": ["{{baseUrl}}"], "path": ["api", "Product"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skuCode\": \"SKU-IPAD-001\",\n  \"name\": \"iPad Air 11\",\n  \"unitOfMeasure\": \"PCS\",\n  \"isActive\": true\n}"
+            }
+          },
+          "event": [{"listen":"test","script":{"exec":["if (pm.response.code === 201) { pm.collectionVariables.set('product2Id', pm.response.json().id); }"],"type":"text/javascript"}}]
+        },
+        {
+          "name": "Create Warehouse 1",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/Warehouses", "host": ["{{baseUrl}}"], "path": ["api", "Warehouses"] },
+            "body": { "mode": "raw", "raw": "{\n  \"code\": \"WH-HCM\",\n  \"name\": \"Warehouse HCM\",\n  \"address\": \"Thu Duc, Ho Chi Minh City\",\n  \"isActive\": true\n}" }
+          },
+          "event": [{"listen":"test","script":{"exec":["if (pm.response.code === 201) { pm.collectionVariables.set('warehouse1Id', pm.response.json().id); }"],"type":"text/javascript"}}]
+        },
+        {
+          "name": "Create Warehouse 2",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/Warehouses", "host": ["{{baseUrl}}"], "path": ["api", "Warehouses"] },
+            "body": { "mode": "raw", "raw": "{\n  \"code\": \"WH-DN\",\n  \"name\": \"Warehouse Da Nang\",\n  \"address\": \"Hai Chau, Da Nang\",\n  \"isActive\": true\n}" }
+          },
+          "event": [{"listen":"test","script":{"exec":["if (pm.response.code === 201) { pm.collectionVariables.set('warehouse2Id', pm.response.json().id); }"],"type":"text/javascript"}}]
+        },
+        {
+          "name": "Create Location 1",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/Locations", "host": ["{{baseUrl}}"], "path": ["api", "Locations"] },
+            "body": { "mode": "raw", "raw": "{\n  \"warehouseId\": {{warehouse1Id}},\n  \"zoneCode\": \"Z1\",\n  \"aisleCode\": \"A1\",\n  \"rackCode\": \"R1\",\n  \"levelCode\": \"L1\",\n  \"binCode\": \"B1\",\n  \"isBlocked\": false\n}" }
+          },
+          "event": [{"listen":"test","script":{"exec":["if (pm.response.code === 201) { pm.collectionVariables.set('location1Id', pm.response.json().id); }"],"type":"text/javascript"}}]
+        },
+        {
+          "name": "Create Location 2",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/Locations", "host": ["{{baseUrl}}"], "path": ["api", "Locations"] },
+            "body": { "mode": "raw", "raw": "{\n  \"warehouseId\": {{warehouse2Id}},\n  \"zoneCode\": \"Z1\",\n  \"aisleCode\": \"A1\",\n  \"rackCode\": \"R1\",\n  \"levelCode\": \"L1\",\n  \"binCode\": \"B1\",\n  \"isBlocked\": false\n}" }
+          },
+          "event": [{"listen":"test","script":{"exec":["if (pm.response.code === 201) { pm.collectionVariables.set('location2Id', pm.response.json().id); }"],"type":"text/javascript"}}]
+        },
+        {
+          "name": "Create Batch 1",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/Batches", "host": ["{{baseUrl}}"], "path": ["api", "Batches"] },
+            "body": { "mode": "raw", "raw": "{\n  \"productId\": {{product1Id}},\n  \"batchNumber\": \"BATCH-IP15-001\",\n  \"manufactureDate\": \"2026-04-01T00:00:00Z\",\n  \"expiryDate\": \"2027-04-01T00:00:00Z\"\n}" }
+          },
+          "event": [{"listen":"test","script":{"exec":["if (pm.response.code === 201) { pm.collectionVariables.set('batch1Id', pm.response.json().id); }"],"type":"text/javascript"}}]
+        }
+      ]
+    },
+    {
+      "name": "3. Inbound Flow",
+      "item": [
+        {
+          "name": "Create Inbound Order",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "inbound-001" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/InboundOrders", "host": ["{{baseUrl}}"], "path": ["api", "InboundOrders"] },
+            "body": { "mode": "raw", "raw": "{\n  \"orderNumber\": \"IB-2026-001\",\n  \"warehouseId\": {{warehouse1Id}},\n  \"expectedDate\": \"2026-04-20T08:00:00Z\",\n  \"lines\": [\n    {\n      \"productId\": {{product1Id}},\n      \"orderedQty\": 10,\n      \"batchId\": {{batch1Id}},\n      \"condition\": 0\n    },\n    {\n      \"productId\": {{product2Id}},\n      \"orderedQty\": 5,\n      \"batchId\": null,\n      \"condition\": 0\n    }\n  ]\n}" }
+          },
+          "event": [{"listen":"test","script":{"exec":["if (pm.response.code === 201) { pm.collectionVariables.set('inboundOrderId', pm.response.json().id); }"],"type":"text/javascript"}}]
+        },
+        { "name": "Confirm Inbound Order", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "url": { "raw": "{{baseUrl}}/api/InboundOrders/{{inboundOrderId}}/confirm", "host": ["{{baseUrl}}"], "path": ["api", "InboundOrders", "{{inboundOrderId}}", "confirm"] }, "body": { "mode": "raw", "raw": "{}" } } },
+        { "name": "Receive Inbound Order", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "url": { "raw": "{{baseUrl}}/api/InboundOrders/{{inboundOrderId}}/receive", "host": ["{{baseUrl}}"], "path": ["api", "InboundOrders", "{{inboundOrderId}}", "receive"] }, "body": { "mode": "raw", "raw": "{}" } } },
+        { "name": "Complete Inbound Order", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "url": { "raw": "{{baseUrl}}/api/InboundOrders/{{inboundOrderId}}/complete", "host": ["{{baseUrl}}"], "path": ["api", "InboundOrders", "{{inboundOrderId}}", "complete"] }, "body": { "mode": "raw", "raw": "{}" } } },
+        { "name": "Check Inventory After Inbound", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/InventoryItems?page=1&pageSize=20&warehouseId={{warehouse1Id}}", "host": ["{{baseUrl}}"], "path": ["api", "InventoryItems"], "query": [{"key":"page","value":"1"},{"key":"pageSize","value":"20"},{"key":"warehouseId","value":"{{warehouse1Id}}"}] } } }
+      ]
+    },
+    {
+      "name": "4. Outbound Flow",
+      "item": [
+        {
+          "name": "Create Outbound Order",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "outbound-001" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/OutboundOrders", "host": ["{{baseUrl}}"], "path": ["api", "OutboundOrders"] },
+            "body": { "mode": "raw", "raw": "{\n  \"orderNumber\": \"OB-2026-001\",\n  \"warehouseId\": {{warehouse1Id}},\n  \"requiredShipDate\": \"2026-04-21T09:00:00Z\",\n  \"lines\": [\n    {\n      \"productId\": {{product1Id}},\n      \"requestedQty\": 3\n    }\n  ]\n}" }
+          },
+          "event": [{"listen":"test","script":{"exec":["if (pm.response.code === 201) { pm.collectionVariables.set('outboundOrderId', pm.response.json().id); }"],"type":"text/javascript"}}]
+        },
+        { "name": "Confirm Outbound Order", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "url": { "raw": "{{baseUrl}}/api/OutboundOrders/{{outboundOrderId}}/confirm", "host": ["{{baseUrl}}"], "path": ["api", "OutboundOrders", "{{outboundOrderId}}", "confirm"] }, "body": { "mode": "raw", "raw": "{}" } } },
+        { "name": "Allocate Outbound Order", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "url": { "raw": "{{baseUrl}}/api/OutboundOrders/{{outboundOrderId}}/allocate", "host": ["{{baseUrl}}"], "path": ["api", "OutboundOrders", "{{outboundOrderId}}", "allocate"] }, "body": { "mode": "raw", "raw": "{}" } } },
+        { "name": "Ship Outbound Order", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "url": { "raw": "{{baseUrl}}/api/OutboundOrders/{{outboundOrderId}}/ship", "host": ["{{baseUrl}}"], "path": ["api", "OutboundOrders", "{{outboundOrderId}}", "ship"] }, "body": { "mode": "raw", "raw": "{}" } } },
+        { "name": "Complete Outbound Order", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "url": { "raw": "{{baseUrl}}/api/OutboundOrders/{{outboundOrderId}}/complete", "host": ["{{baseUrl}}"], "path": ["api", "OutboundOrders", "{{outboundOrderId}}", "complete"] }, "body": { "mode": "raw", "raw": "{}" } } },
+        { "name": "Check Inventory After Outbound", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/InventoryItems?page=1&pageSize=20&warehouseId={{warehouse1Id}}", "host": ["{{baseUrl}}"], "path": ["api", "InventoryItems"], "query": [{"key":"page","value":"1"},{"key":"pageSize","value":"20"},{"key":"warehouseId","value":"{{warehouse1Id}}"}] } } }
+      ]
+    },
+    {
+      "name": "5. Transfer Flow",
+      "item": [
+        {
+          "name": "Create Transfer Order",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "transfer-001" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/TransferOrders", "host": ["{{baseUrl}}"], "path": ["api", "TransferOrders"] },
+            "body": { "mode": "raw", "raw": "{\n  \"orderNumber\": \"TR-2026-001\",\n  \"fromWarehouseId\": {{warehouse1Id}},\n  \"toWarehouseId\": {{warehouse2Id}},\n  \"lines\": [\n    {\n      \"productId\": {{product1Id}},\n      \"quantity\": 2\n    }\n  ]\n}" }
+          },
+          "event": [{"listen":"test","script":{"exec":["if (pm.response.code === 201) { pm.collectionVariables.set('transferOrderId', pm.response.json().id); }"],"type":"text/javascript"}}]
+        },
+        { "name": "Confirm Transfer Order", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "url": { "raw": "{{baseUrl}}/api/TransferOrders/{{transferOrderId}}/confirm", "host": ["{{baseUrl}}"], "path": ["api", "TransferOrders", "{{transferOrderId}}", "confirm"] }, "body": { "mode": "raw", "raw": "{}" } } },
+        { "name": "Ship Transfer Order", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "url": { "raw": "{{baseUrl}}/api/TransferOrders/{{transferOrderId}}/ship", "host": ["{{baseUrl}}"], "path": ["api", "TransferOrders", "{{transferOrderId}}", "ship"] }, "body": { "mode": "raw", "raw": "{}" } } },
+        { "name": "Complete Transfer Order", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "url": { "raw": "{{baseUrl}}/api/TransferOrders/{{transferOrderId}}/complete", "host": ["{{baseUrl}}"], "path": ["api", "TransferOrders", "{{transferOrderId}}", "complete"] }, "body": { "mode": "raw", "raw": "{}" } } },
+        { "name": "Check Inventory At Destination Warehouse", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/InventoryItems?page=1&pageSize=20&warehouseId={{warehouse2Id}}", "host": ["{{baseUrl}}"], "path": ["api", "InventoryItems"], "query": [{"key":"page","value":"1"},{"key":"pageSize","value":"20"},{"key":"warehouseId","value":"{{warehouse2Id}}"}] } } }
+      ]
+    },
+    {
+      "name": "6. Adjustment, KPI, Negative Tests",
+      "item": [
+        {
+          "name": "Create Adjustment Document",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "adjust-001" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/AdjustmentDocuments", "host": ["{{baseUrl}}"], "path": ["api", "AdjustmentDocuments"] },
+            "body": { "mode": "raw", "raw": "{\n  \"documentNumber\": \"ADJ-2026-001\",\n  \"warehouseId\": {{warehouse2Id}},\n  \"reasonCodeId\": null,\n  \"lines\": [\n    {\n      \"inventoryItemId\": {{inventoryItemId}},\n      \"quantityDelta\": 1\n    }\n  ]\n}" }
+          },
+          "event": [{"listen":"test","script":{"exec":["if (pm.response.code === 201) { pm.collectionVariables.set('adjustmentDocumentId', pm.response.json().id); }"],"type":"text/javascript"}}]
+        },
+        { "name": "Approve Adjustment Document", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "url": { "raw": "{{baseUrl}}/api/AdjustmentDocuments/{{adjustmentDocumentId}}/approve", "host": ["{{baseUrl}}"], "path": ["api", "AdjustmentDocuments", "{{adjustmentDocumentId}}", "approve"] }, "body": { "mode": "raw", "raw": "{}" } } },
+        { "name": "Complete Adjustment Document", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "url": { "raw": "{{baseUrl}}/api/AdjustmentDocuments/{{adjustmentDocumentId}}/complete", "host": ["{{baseUrl}}"], "path": ["api", "AdjustmentDocuments", "{{adjustmentDocumentId}}", "complete"] }, "body": { "mode": "raw", "raw": "{}" } } },
+        { "name": "Get Stock Transactions", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/StockTransactions", "host": ["{{baseUrl}}"], "path": ["api", "StockTransactions"] } } },
+        { "name": "Get KPI Inventory", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/Kpi/inventory", "host": ["{{baseUrl}}"], "path": ["api", "Kpi", "inventory"] } } },
+        { "name": "Negative - Duplicate Inbound Order Number", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }, { "key": "Idempotency-Key", "value": "inbound-duplicate-001" }], "url": { "raw": "{{baseUrl}}/api/InboundOrders", "host": ["{{baseUrl}}"], "path": ["api", "InboundOrders"] }, "body": { "mode": "raw", "raw": "{\n  \"orderNumber\": \"IB-2026-001\",\n  \"warehouseId\": {{warehouse1Id}},\n  \"expectedDate\": \"2026-04-20T08:00:00Z\",\n  \"lines\": [\n    {\n      \"productId\": {{product1Id}},\n      \"orderedQty\": 1,\n      \"batchId\": {{batch1Id}},\n      \"condition\": 0\n    }\n  ]\n}" } } },
+        { "name": "Negative - Duplicate Outbound Product Lines", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }, { "key": "Idempotency-Key", "value": "outbound-duplicate-line-001" }], "url": { "raw": "{{baseUrl}}/api/OutboundOrders", "host": ["{{baseUrl}}"], "path": ["api", "OutboundOrders"] }, "body": { "mode": "raw", "raw": "{\n  \"orderNumber\": \"OB-2026-002\",\n  \"warehouseId\": {{warehouse1Id}},\n  \"requiredShipDate\": \"2026-04-22T09:00:00Z\",\n  \"lines\": [\n    {\n      \"productId\": {{product1Id}},\n      \"requestedQty\": 1\n    },\n    {\n      \"productId\": {{product1Id}},\n      \"requestedQty\": 2\n    }\n  ]\n}" } } },
+        { "name": "Negative - Invalid Role Create User", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "url": { "raw": "{{baseUrl}}/api/Users", "host": ["{{baseUrl}}"], "path": ["api", "Users"] }, "body": { "mode": "raw", "raw": "{\n  \"username\": \"invalidroleuser\",\n  \"password\": \"123456\",\n  \"role\": \"Manager\",\n  \"isActive\": true\n}" } } }
+      ]
+    }
+  ]
+}

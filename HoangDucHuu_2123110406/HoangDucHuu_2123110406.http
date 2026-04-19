@@ -1,0 +1,396 @@
+@Host = http://localhost:5230
+@ContentType = application/json
+
+### 0. Login Admin
+POST {{Host}}/api/Auth/login
+Content-Type: {{ContentType}}
+
+{
+  "username": "admin",
+  "password": "123456"
+}
+
+###
+# Copy accessToken từ response rồi dán vào biến token bên dưới
+@token = PASTE_ACCESS_TOKEN_HERE
+@refreshToken = PASTE_REFRESH_TOKEN_HERE
+
+### 1. Tạo Product 1
+POST {{Host}}/api/Product
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+
+{
+  "skuCode": "SKU-IPHONE-001",
+  "name": "iPhone 15 Pro Max 256GB",
+  "unitOfMeasure": "PCS",
+  "isActive": true
+}
+
+### 2. Tạo Product 2
+POST {{Host}}/api/Product
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+
+{
+  "skuCode": "SKU-IPAD-001",
+  "name": "iPad Air 11",
+  "unitOfMeasure": "PCS",
+  "isActive": true
+}
+
+### 3. Xem danh sách Product
+GET {{Host}}/api/Product
+Accept: {{ContentType}}
+
+### 4. Tạo Warehouse 1
+POST {{Host}}/api/Warehouses
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+
+{
+  "code": "WH-HCM",
+  "name": "Warehouse HCM",
+  "address": "Thu Duc, Ho Chi Minh City",
+  "isActive": true
+}
+
+### 5. Tạo Warehouse 2
+POST {{Host}}/api/Warehouses
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+
+{
+  "code": "WH-DN",
+  "name": "Warehouse Da Nang",
+  "address": "Hai Chau, Da Nang",
+  "isActive": true
+}
+
+### 6. Xem danh sách Warehouse
+GET {{Host}}/api/Warehouses
+Accept: {{ContentType}}
+
+### 7. Tạo Location cho Warehouse 1
+# Đổi WarehouseId theo ID thực tế trả về
+POST {{Host}}/api/Locations
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+
+{
+  "warehouseId": 1,
+  "zoneCode": "Z1",
+  "aisleCode": "A1",
+  "rackCode": "R1",
+  "levelCode": "L1",
+  "binCode": "B1",
+  "isBlocked": false
+}
+
+### 8. Tạo Location cho Warehouse 2
+POST {{Host}}/api/Locations
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+
+{
+  "warehouseId": 2,
+  "zoneCode": "Z1",
+  "aisleCode": "A1",
+  "rackCode": "R1",
+  "levelCode": "L1",
+  "binCode": "B1",
+  "isBlocked": false
+}
+
+### 9. Xem danh sách Location
+GET {{Host}}/api/Locations
+Accept: {{ContentType}}
+
+### 10. Tạo Batch cho Product 1
+# Đổi ProductId theo ID thực tế
+POST {{Host}}/api/Batches
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+
+{
+  "productId": 1,
+  "batchNumber": "BATCH-IP15-001",
+  "manufactureDate": "2026-04-01T00:00:00Z",
+  "expiryDate": "2027-04-01T00:00:00Z"
+}
+
+### 11. Xem danh sách Batch
+GET {{Host}}/api/Batches
+Accept: {{ContentType}}
+
+### 12. Tạo Inbound Order
+# Đổi warehouseId / productId / batchId theo dữ liệu thực tế
+POST {{Host}}/api/InboundOrders
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+Idempotency-Key: inbound-001
+
+{
+  "orderNumber": "IB-2026-001",
+  "warehouseId": 1,
+  "expectedDate": "2026-04-20T08:00:00Z",
+  "lines": [
+    {
+      "productId": 1,
+      "orderedQty": 10,
+      "batchId": 1,
+      "condition": 0
+    },
+    {
+      "productId": 2,
+      "orderedQty": 5,
+      "batchId": null,
+      "condition": 0
+    }
+  ]
+}
+
+### 13. Xem danh sách Inbound Order
+GET {{Host}}/api/InboundOrders
+Authorization: Bearer {{token}}
+Accept: {{ContentType}}
+
+### 14. Confirm Inbound Order
+# Đổi id theo thực tế
+POST {{Host}}/api/InboundOrders/1/confirm
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+
+{}
+
+### 15. Receive Inbound Order
+POST {{Host}}/api/InboundOrders/1/receive
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+
+{}
+
+### 16. Complete Inbound Order
+POST {{Host}}/api/InboundOrders/1/complete
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+
+{}
+
+### 17. Kiểm tra tồn kho sau inbound
+GET {{Host}}/api/InventoryItems?page=1&pageSize=20&warehouseId=1
+Authorization: Bearer {{token}}
+Accept: {{ContentType}}
+
+### 18. Tạo Outbound Order
+POST {{Host}}/api/OutboundOrders
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+Idempotency-Key: outbound-001
+
+{
+  "orderNumber": "OB-2026-001",
+  "warehouseId": 1,
+  "requiredShipDate": "2026-04-21T09:00:00Z",
+  "lines": [
+    {
+      "productId": 1,
+      "requestedQty": 3
+    },
+    {
+      "productId": 2,
+      "requestedQty": 2
+    }
+  ]
+}
+
+### 19. Confirm Outbound Order
+POST {{Host}}/api/OutboundOrders/1/confirm
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+
+{}
+
+### 20. Allocate Outbound Order
+POST {{Host}}/api/OutboundOrders/1/allocate
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+
+{}
+
+### 21. Ship Outbound Order
+POST {{Host}}/api/OutboundOrders/1/ship
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+
+{}
+
+### 22. Complete Outbound Order
+POST {{Host}}/api/OutboundOrders/1/complete
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+
+{}
+
+### 23. Kiểm tra tồn kho sau outbound
+GET {{Host}}/api/InventoryItems?page=1&pageSize=20&warehouseId=1
+Authorization: Bearer {{token}}
+Accept: {{ContentType}}
+
+### 24. Tạo Transfer Order từ WH1 sang WH2
+POST {{Host}}/api/TransferOrders
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+Idempotency-Key: transfer-001
+
+{
+  "orderNumber": "TR-2026-001",
+  "fromWarehouseId": 1,
+  "toWarehouseId": 2,
+  "lines": [
+    {
+      "productId": 1,
+      "quantity": 2
+    }
+  ]
+}
+
+### 25. Confirm Transfer Order
+POST {{Host}}/api/TransferOrders/1/confirm
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+
+{}
+
+### 26. Ship Transfer Order
+POST {{Host}}/api/TransferOrders/1/ship
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+
+{}
+
+### 27. Complete Transfer Order
+POST {{Host}}/api/TransferOrders/1/complete
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+
+{}
+
+### 28. Kiểm tra tồn kho warehouse đích sau transfer
+GET {{Host}}/api/InventoryItems?page=1&pageSize=20&warehouseId=2
+Authorization: Bearer {{token}}
+Accept: {{ContentType}}
+
+### 29. Tạo Adjustment Document
+# Đổi inventoryItemId theo inventory thực tế muốn điều chỉnh
+POST {{Host}}/api/AdjustmentDocuments
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+Idempotency-Key: adjust-001
+
+{
+  "documentNumber": "ADJ-2026-001",
+  "warehouseId": 2,
+  "reasonCodeId": null,
+  "lines": [
+    {
+      "inventoryItemId": 3,
+      "quantityDelta": 1
+    }
+  ]
+}
+
+### 30. Approve Adjustment Document
+POST {{Host}}/api/AdjustmentDocuments/1/approve
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+
+{}
+
+### 31. Complete Adjustment Document
+POST {{Host}}/api/AdjustmentDocuments/1/complete
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+
+{}
+
+### 32. Xem lịch sử giao dịch kho
+GET {{Host}}/api/StockTransactions
+Authorization: Bearer {{token}}
+Accept: {{ContentType}}
+
+### 33. Xem KPI tồn kho
+GET {{Host}}/api/Kpi/inventory
+Authorization: Bearer {{token}}
+Accept: {{ContentType}}
+
+### 34. Test refresh token
+POST {{Host}}/api/Auth/refresh
+Content-Type: {{ContentType}}
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+### 35. Test logout
+POST {{Host}}/api/Auth/logout
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+### 36. Negative test - duplicate inbound order number
+POST {{Host}}/api/InboundOrders
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+Idempotency-Key: inbound-duplicate-001
+
+{
+  "orderNumber": "IB-2026-001",
+  "warehouseId": 1,
+  "expectedDate": "2026-04-20T08:00:00Z",
+  "lines": [
+    {
+      "productId": 1,
+      "orderedQty": 1,
+      "batchId": 1,
+      "condition": 0
+    }
+  ]
+}
+
+### 37. Negative test - duplicate outbound product lines
+POST {{Host}}/api/OutboundOrders
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+Idempotency-Key: outbound-duplicate-line-001
+
+{
+  "orderNumber": "OB-2026-002",
+  "warehouseId": 1,
+  "requiredShipDate": "2026-04-22T09:00:00Z",
+  "lines": [
+    {
+      "productId": 1,
+      "requestedQty": 1
+    },
+    {
+      "productId": 1,
+      "requestedQty": 2
+    }
+  ]
+}
+
+### 38. Negative test - invalid role create user
+POST {{Host}}/api/Users
+Authorization: Bearer {{token}}
+Content-Type: {{ContentType}}
+
+{
+  "username": "invalidroleuser",
+  "password": "123456",
+  "role": "Manager",
+  "isActive": true
+}
