@@ -1,3 +1,8 @@
+export type LoginCredentials = {
+  username: string;
+  password: string;
+};
+
 export type LoginResponse = {
   accessToken: string;
   refreshToken: string;
@@ -127,4 +132,17 @@ export type InventoryKpi = {
   agingInventoryCount: number;
   orderCompletionRate: number;
   averageLeadTimeHours: number;
+};
+
+export type DashboardData = {
+  products: Product[];
+  warehouses: Warehouse[];
+  locations: Location[];
+  batches: Batch[];
+  inventory: PagedResult<InventoryItem>;
+  inbound: InboundOrder[];
+  outbound: OutboundOrder[];
+  transfer: PagedResult<TransferOrder>;
+  adjustment: PagedResult<AdjustmentDocument>;
+  kpi: InventoryKpi;
 };
