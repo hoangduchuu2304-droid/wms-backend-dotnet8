@@ -1,7 +1,9 @@
+import axios from 'axios';
 import { api } from '../lib/api';
 import type {
   AdjustmentDocument,
   Batch,
+  DashboardData,
   InboundOrder,
   InventoryItem,
   InventoryKpi,
@@ -13,36 +15,61 @@ import type {
   Warehouse,
 } from '../types';
 
-export async function fetchDashboardData() {
+const emptyInventory: PagedResult<InventoryItem> = { page: 1, pageSize: 50, totalCount: 0, items: [] };
+const emptyTransfer: PagedResult<TransferOrder> = { page: 1, pageSize: 20, totalCount: 0, items: [] };
+const emptyAdjustment: PagedResult<AdjustmentDocument> = { page: 1, pageSize: 20, totalCount: 0, items: [] };
+
+async function safeGet<T>(request: Promise<{ data: T }>, fallback: T): Promise<T> {
+  try {
+    const response = await request;
+    return response.data;
+  } catch (error) {
+    if (axios.isAxiosError(error) && error.response?.status === 403) {
+      return fallback;
+    }
+    throw error;
+  }
+}
+
+export async function fetchDashboardData(): Promise<DashboardData> {
   const [products, warehouses, locations, batches, inventory, inbound, outbound, transfer, adjustment, kpi] = await Promise.all([
-    api.get<Product[]>('/Product'),
-    api.get<Warehouse[]>('/Warehouses'),
-    api.get<Location[]>('/Locations'),
-    api.get<Batch[]>('/Batches'),
-    api.get<PagedResult<InventoryItem>>('/InventoryItems?page=1&pageSize=50'),
-    api.get<InboundOrder[]>('/InboundOrders'),
-    api.get<OutboundOrder[]>('/OutboundOrders'),
-    api.get<PagedResult<TransferOrder>>('/TransferOrders?page=1&pageSize=20'),
-    api.get<PagedResult<AdjustmentDocument>>('/AdjustmentDocuments?page=1&pageSize=20'),
-    api.get<InventoryKpi>('/Kpi/inventory'),
+    safeGet(api.get<Product[]>('/Product'), []),
+    safeGet(api.get<Warehouse[]>('/Warehouses'), []),
+    safeGet(api.get<Location[]>('/Locations'), []),
+    safeGet(api.get<Batch[]>('/Batches'), []),
+    safeGet(api.get<PagedResult<InventoryItem>>('/InventoryItems?page=1&pageSize=50'), emptyInventory),
+    safeGet(api.get<InboundOrder[]>('/InboundOrders'), []),
+    safeGet(api.get<OutboundOrder[]>('/OutboundOrders'), []),
+    safeGet(api.get<PagedResult<TransferOrder>>('/TransferOrders?page=1&pageSize=20'), emptyTransfer),
+    safeGet(api.get<PagedResult<AdjustmentDocument>>('/AdjustmentDocuments?page=1&pageSize=20'), emptyAdjustment),
+    safeGet<InventoryKpi | null>(api.get<InventoryKpi>('/Kpi/inventory'), null),
   ]);
 
   return {
-    products: products.data,
-    warehouses: warehouses.data,
-    locations: locations.data,
-    batches: batches.data,
-    inventory: inventory.data,
-    inbound: inbound.data,
-    outbound: outbound.data,
-    transfer: transfer.data,
-    adjustment: adjustment.data,
-    kpi: kpi.data,
+    products,
+    warehouses,
+    locations,
+    batches,
+    inventory,
+    inbound,
+    outbound,
+    transfer,
+    adjustment,
+    kpi,
   };
 }
 
-export const createProductRequest = (payload: { skuCode: string; name: string; unitOfMeasure: string }) =>
-  api.post('/Product', { ...payload, isActive: true });
+export const createProductRequest = (payload: { skuCode: string; name: string; unitOfMeasure: string; isActive?: boolean }) =>
+  api.post('/Product', { ...payload, isActive: payload.isActive ?? true });
+
+export const getProductByIdRequest = (id: number) =>
+  api.get<Product>(`/Product/${id}`);
+
+export const updateProductRequest = (id: number, payload: { skuCode: string; name: string; unitOfMeasure: string; isActive: boolean }) =>
+  api.put(`/Product/${id}`, payload);
+
+export const deleteProductRequest = (id: number) =>
+  api.delete(`/Product/${id}`);
 
 export const createWarehouseRequest = (payload: { code: string; name: string; address: string }) =>
   api.post('/Warehouses', { ...payload, isActive: true });

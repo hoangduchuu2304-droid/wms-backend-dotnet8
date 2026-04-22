@@ -35,7 +35,6 @@ export function LoginForm({ form, loading, error, onChange, onSubmit }: LoginFor
         <button className="primary-btn full" onClick={onSubmit} disabled={loading}>
           {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
         </button>
-        <p className="hint">Tài khoản demo: admin / 123456</p>
       </div>
     </div>
   );

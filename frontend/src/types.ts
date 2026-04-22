@@ -10,6 +10,14 @@ export type LoginResponse = {
   expiresAt: string;
 };
 
+export type User = {
+  id: number;
+  username: string;
+  role: string;
+  isActive: boolean;
+  createdAt: string;
+};
+
 export type Product = {
   id: number;
   skuCode: string;
@@ -144,5 +152,12 @@ export type DashboardData = {
   outbound: OutboundOrder[];
   transfer: PagedResult<TransferOrder>;
   adjustment: PagedResult<AdjustmentDocument>;
-  kpi: InventoryKpi;
+  kpi: InventoryKpi | null;
+};
+
+export type LookupMaps = {
+  productMap: Map<number, Product>;
+  warehouseMap: Map<number, Warehouse>;
+  locationMap: Map<number, Location>;
+  batchMap: Map<number, Batch>;
 };

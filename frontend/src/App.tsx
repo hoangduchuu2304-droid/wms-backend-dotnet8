@@ -1,31 +1,31 @@
 import { useEffect, useState } from 'react';
 import { Alert } from './components/common/Alert';
 import { CrudSection } from './components/common/CrudSection';
-import { SimpleTable } from './components/common/SimpleTable';
 import { LoginForm } from './components/auth/LoginForm';
 import { Sidebar } from './components/layout/Sidebar';
 import { Topbar } from './components/layout/Topbar';
-import { AdjustmentTable } from './components/tables/AdjustmentTable';
-import { OrderTable } from './components/tables/OrderTable';
-import { TransferTable } from './components/tables/TransferTable';
-import { type ViewKey } from './config/constants';
+import { canApproveOperationalSteps, canManageMasterData, canManageUsers, roleMap, type ViewKey } from './config/constants';
 import { useAsyncState } from './hooks/useAsyncState';
 import { storage } from './lib/storage';
 import { DashboardPage } from './pages/DashboardPage';
 import { loginRequest, logoutRequest } from './services/authService';
+import { WarehouseManagement } from './components/warehouse/WarehouseManagement';
+import { LocationManagement } from './components/location/LocationManagement';
+import { BatchManagement } from './components/batch/BatchManagement';
+import { InventoryManagement } from './components/inventory/InventoryManagement';
+import { InboundManagement } from './components/inbound/InboundManagement';
+import { OutboundManagement } from './components/outbound/OutboundManagement';
+import { TransferManagement } from './components/transfer/TransferManagement';
+import { AdjustmentManagement } from './components/adjustment/AdjustmentManagement';
+import { changeUserPasswordRequest, createUserRequest, fetchUsers, updateUserRequest } from './services/userService';
 import {
-  createAdjustmentRequest,
-  createBatchRequest,
-  createInboundRequest,
-  createLocationRequest,
-  createOutboundRequest,
   createProductRequest,
-  createTransferRequest,
-  createWarehouseRequest,
-  executeWorkflowAction,
+  deleteProductRequest,
   fetchDashboardData,
+  getProductByIdRequest,
+  updateProductRequest,
 } from './services/wmsService';
-import type { DashboardData, LoginCredentials } from './types';
+import type { DashboardData, LoginCredentials, LookupMaps, User } from './types';
 
 const emptyDashboardData: DashboardData = {
   products: [],
@@ -37,14 +37,7 @@ const emptyDashboardData: DashboardData = {
   outbound: [],
   transfer: { page: 1, pageSize: 20, totalCount: 0, items: [] },
   adjustment: { page: 1, pageSize: 20, totalCount: 0, items: [] },
-  kpi: {
-    totalOnHand: 0,
-    totalReserved: 0,
-    expiringBatchCount: 0,
-    agingInventoryCount: 0,
-    orderCompletionRate: 0,
-    averageLeadTimeHours: 0,
-  },
+  kpi: null,
 };
 
 export default function App() {
@@ -53,24 +46,67 @@ export default function App() {
   const [activeView, setActiveView] = useState<ViewKey>('dashboard');
   const [loginForm, setLoginForm] = useState<LoginCredentials>({ username: 'admin', password: '123456' });
   const [dashboardData, setDashboardData] = useState<DashboardData>(emptyDashboardData);
+  const [users, setUsers] = useState<User[]>([]);
 
-  const [productForm, setProductForm] = useState({ skuCode: '', name: '', unitOfMeasure: 'PCS' });
-  const [warehouseForm, setWarehouseForm] = useState({ code: '', name: '', address: '' });
-  const [locationForm, setLocationForm] = useState({ warehouseId: '', zoneCode: 'Z1', aisleCode: 'A1', rackCode: 'R1', levelCode: 'L1', binCode: '' });
-  const [batchForm, setBatchForm] = useState({ productId: '', batchNumber: '', manufactureDate: '', expiryDate: '' });
-  const [inboundForm, setInboundForm] = useState({ orderNumber: '', warehouseId: '', productId: '', batchId: '', orderedQty: '10' });
-  const [outboundForm, setOutboundForm] = useState({ orderNumber: '', warehouseId: '', productId: '', requestedQty: '3' });
-  const [transferForm, setTransferForm] = useState({ orderNumber: '', fromWarehouseId: '', toWarehouseId: '', productId: '', quantity: '2' });
-  const [adjustmentForm, setAdjustmentForm] = useState({ documentNumber: '', warehouseId: '', inventoryItemId: '', quantityDelta: '1' });
+  const [productForm, setProductForm] = useState({ skuCode: '', name: '', unitOfMeasure: 'PCS', isActive: true });
+  const [editingProductId, setEditingProductId] = useState<number | null>(null);
+  const [selectedProduct, setSelectedProduct] = useState<{ id: number; skuCode: string; name: string; unitOfMeasure: string; isActive: boolean } | null>(null);
+
+  const [userForm, setUserForm] = useState({ username: '', password: '', role: 'Operator', isActive: true });
+  const [passwordForm, setPasswordForm] = useState<Record<number, string>>({});
 
   const { loading, error, setBusy, handleError } = useAsyncState();
   const isAuthenticated = Boolean(token);
+  const canManageMasters = canManageMasterData(role);
+  const canApprove = canApproveOperationalSteps(role);
+  const isAdmin = canManageUsers(role);
+
+  const lookupMaps: LookupMaps = {
+    productMap: new Map(dashboardData.products.map((item) => [item.id, item])),
+    warehouseMap: new Map(dashboardData.warehouses.map((item) => [item.id, item])),
+    locationMap: new Map(dashboardData.locations.map((item) => [item.id, item])),
+    batchMap: new Map(dashboardData.batches.map((item) => [item.id, item])),
+  };
+
+  const resetProductForm = () => {
+    setProductForm({ skuCode: '', name: '', unitOfMeasure: 'PCS', isActive: true });
+    setEditingProductId(null);
+  };
+
+  const loadProductDetail = async (id: number) => {
+    try {
+      setBusy(true);
+      const response = await getProductByIdRequest(id);
+      setSelectedProduct(response.data);
+      setBusy(false);
+    } catch (error) {
+      handleError(error);
+    }
+  };
+
+  const startEditProduct = (product: { id: number; skuCode: string; name: string; unitOfMeasure: string; isActive: boolean }) => {
+    setEditingProductId(product.id);
+    setProductForm({
+      skuCode: product.skuCode,
+      name: product.name,
+      unitOfMeasure: product.unitOfMeasure,
+      isActive: product.isActive,
+    });
+  };
 
   const loadAll = async () => {
     try {
       setBusy(true);
       const data = await fetchDashboardData();
       setDashboardData(data);
+
+      if (isAdmin) {
+        const userData = await fetchUsers();
+        setUsers(userData);
+      } else {
+        setUsers([]);
+      }
+
       setBusy(false);
     } catch (error) {
       handleError(error);
@@ -100,6 +136,7 @@ export default function App() {
     setToken(null);
     setRole('');
     setDashboardData(emptyDashboardData);
+    setUsers([]);
     setActiveView('dashboard');
   };
 
@@ -110,10 +147,45 @@ export default function App() {
       reset?.();
       const data = await fetchDashboardData();
       setDashboardData(data);
+
+      if (isAdmin) {
+        const userData = await fetchUsers();
+        setUsers(userData);
+      }
+
       setBusy(false);
     } catch (error) {
       handleError(error);
     }
+  };
+
+  const submitProductForm = async () => {
+    if (editingProductId) {
+      await runAndReload(
+        () => updateProductRequest(editingProductId, productForm),
+        () => {
+          resetProductForm();
+          setSelectedProduct(null);
+        },
+      );
+      return;
+    }
+
+    await runAndReload(() => createProductRequest(productForm), resetProductForm);
+  };
+
+  const removeProduct = async (productId: number) => {
+    const confirmed = window.confirm('Bạn có chắc muốn xóa sản phẩm này không?');
+    if (!confirmed) return;
+
+    await runAndReload(() => deleteProductRequest(productId), () => {
+      if (editingProductId === productId) {
+        resetProductForm();
+      }
+      if (selectedProduct?.id === productId) {
+        setSelectedProduct(null);
+      }
+    });
   };
 
   if (!isAuthenticated) {
@@ -142,144 +214,218 @@ export default function App() {
           <CrudSection
             title="Sản phẩm"
             form={
-              <div className="form-grid">
-                <label>Mã SKU<input value={productForm.skuCode} onChange={(e) => setProductForm((prev) => ({ ...prev, skuCode: e.target.value }))} /></label>
-                <label>Tên sản phẩm<input value={productForm.name} onChange={(e) => setProductForm((prev) => ({ ...prev, name: e.target.value }))} /></label>
-                <label>Đơn vị tính<input value={productForm.unitOfMeasure} onChange={(e) => setProductForm((prev) => ({ ...prev, unitOfMeasure: e.target.value }))} /></label>
+              <div className="stack gap-md">
+                <div className="form-grid">
+                  <label>Mã SKU<input value={productForm.skuCode} onChange={(e) => setProductForm((prev) => ({ ...prev, skuCode: e.target.value }))} /></label>
+                  <label>Tên sản phẩm<input value={productForm.name} onChange={(e) => setProductForm((prev) => ({ ...prev, name: e.target.value }))} /></label>
+                  <label>Đơn vị tính<input value={productForm.unitOfMeasure} onChange={(e) => setProductForm((prev) => ({ ...prev, unitOfMeasure: e.target.value }))} /></label>
+                  <label>Trạng thái<select value={productForm.isActive ? 'active' : 'inactive'} onChange={(e) => setProductForm((prev) => ({ ...prev, isActive: e.target.value === 'active' }))}><option value="active">Đang hoạt động</option><option value="inactive">Ngừng hoạt động</option></select></label>
+                </div>
+                {editingProductId && (
+                  <div className="action-group">
+                    <span>Đang chỉnh sửa sản phẩm ID #{editingProductId}</span>
+                    <button className="ghost-btn" onClick={resetProductForm}>Hủy sửa</button>
+                  </div>
+                )}
+                {selectedProduct && (
+                  <div className="panel">
+                    <h3>Chi tiết sản phẩm</h3>
+                    <p><b>ID:</b> {selectedProduct.id}</p>
+                    <p><b>SKU:</b> {selectedProduct.skuCode}</p>
+                    <p><b>Tên:</b> {selectedProduct.name}</p>
+                    <p><b>Đơn vị tính:</b> {selectedProduct.unitOfMeasure}</p>
+                    <p><b>Trạng thái:</b> {selectedProduct.isActive ? 'Đang hoạt động' : 'Ngừng hoạt động'}</p>
+                  </div>
+                )}
               </div>
             }
-            onSubmit={() => void runAndReload(() => createProductRequest(productForm), () => setProductForm({ skuCode: '', name: '', unitOfMeasure: 'PCS' }))}
-            actionLabel="Tạo sản phẩm"
-            table={<SimpleTable headers={['ID', 'SKU', 'Tên sản phẩm', 'Đơn vị tính', 'Kích hoạt']} rows={dashboardData.products.map((p) => [p.id, p.skuCode, p.name, p.unitOfMeasure, p.isActive ? 'Có' : 'Không'])} />}
+            onSubmit={() => void submitProductForm()}
+            actionLabel={editingProductId ? 'Cập nhật sản phẩm' : 'Tạo sản phẩm'}
+            canCreate={canManageMasters}
+            readOnlyMessage="Chỉ giám sát hoặc quản trị viên mới được tạo hoặc cập nhật sản phẩm."
+            table={
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>SKU</th>
+                      <th>Tên sản phẩm</th>
+                      <th>Đơn vị tính</th>
+                      <th>Kích hoạt</th>
+                      <th>Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dashboardData.products.length === 0 ? (
+                      <tr><td colSpan={6} className="empty">Chưa có dữ liệu.</td></tr>
+                    ) : dashboardData.products.map((p) => (
+                      <tr key={p.id}>
+                        <td>{p.id}</td>
+                        <td>{p.skuCode}</td>
+                        <td>{p.name}</td>
+                        <td>{p.unitOfMeasure}</td>
+                        <td>{p.isActive ? 'Có' : 'Không'}</td>
+                        <td>
+                          <div className="action-group">
+                            <button className="ghost-btn" onClick={() => void loadProductDetail(p.id)}>Xem</button>
+                            {canManageMasters && <button className="ghost-btn" onClick={() => startEditProduct(p)}>Sửa</button>}
+                            {canManageMasters && <button className="ghost-btn" onClick={() => void removeProduct(p.id)}>Xóa</button>}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            }
           />
         )}
 
         {activeView === 'warehouses' && (
-          <CrudSection
-            title="Kho hàng"
-            form={
-              <div className="form-grid">
-                <label>Mã kho<input value={warehouseForm.code} onChange={(e) => setWarehouseForm((prev) => ({ ...prev, code: e.target.value }))} /></label>
-                <label>Tên kho<input value={warehouseForm.name} onChange={(e) => setWarehouseForm((prev) => ({ ...prev, name: e.target.value }))} /></label>
-                <label>Địa chỉ<input value={warehouseForm.address} onChange={(e) => setWarehouseForm((prev) => ({ ...prev, address: e.target.value }))} /></label>
-              </div>
-            }
-            onSubmit={() => void runAndReload(() => createWarehouseRequest(warehouseForm), () => setWarehouseForm({ code: '', name: '', address: '' }))}
-            actionLabel="Tạo kho"
-            table={<SimpleTable headers={['ID', 'Mã kho', 'Tên kho', 'Địa chỉ']} rows={dashboardData.warehouses.map((w) => [w.id, w.code, w.name, w.address ?? '-'])} />}
+          <WarehouseManagement
+            warehouses={dashboardData.warehouses}
+            canManage={canManageMasters}
+            onReload={loadAll}
           />
         )}
 
         {activeView === 'locations' && (
-          <CrudSection
-            title="Vị trí lưu trữ"
-            form={
-              <div className="form-grid">
-                <label>Kho<select value={locationForm.warehouseId} onChange={(e) => setLocationForm((prev) => ({ ...prev, warehouseId: e.target.value }))}><option value="">Chọn kho</option>{dashboardData.warehouses.map((w) => <option key={w.id} value={w.id}>{w.code}</option>)}</select></label>
-                <label>Khu vực<input value={locationForm.zoneCode} onChange={(e) => setLocationForm((prev) => ({ ...prev, zoneCode: e.target.value }))} /></label>
-                <label>Dãy<input value={locationForm.aisleCode} onChange={(e) => setLocationForm((prev) => ({ ...prev, aisleCode: e.target.value }))} /></label>
-                <label>Kệ<input value={locationForm.rackCode} onChange={(e) => setLocationForm((prev) => ({ ...prev, rackCode: e.target.value }))} /></label>
-                <label>Tầng<input value={locationForm.levelCode} onChange={(e) => setLocationForm((prev) => ({ ...prev, levelCode: e.target.value }))} /></label>
-                <label>Ô chứa<input value={locationForm.binCode} onChange={(e) => setLocationForm((prev) => ({ ...prev, binCode: e.target.value }))} /></label>
-              </div>
-            }
-            onSubmit={() => void runAndReload(() => createLocationRequest({ ...locationForm, warehouseId: Number(locationForm.warehouseId) }), () => setLocationForm({ warehouseId: '', zoneCode: 'Z1', aisleCode: 'A1', rackCode: 'R1', levelCode: 'L1', binCode: '' }))}
-            actionLabel="Tạo vị trí"
-            table={<SimpleTable headers={['ID', 'Kho', 'Khu vực', 'Ô chứa', 'Khóa vị trí']} rows={dashboardData.locations.map((l) => [l.id, l.warehouseId, l.zoneCode, l.binCode, l.isBlocked ? 'Có' : 'Không'])} />}
+          <LocationManagement
+            locations={dashboardData.locations}
+            warehouses={dashboardData.warehouses}
+            canManage={canManageMasters}
+            onReload={loadAll}
           />
         )}
 
         {activeView === 'batches' && (
-          <CrudSection
-            title="Lô hàng"
-            form={
-              <div className="form-grid">
-                <label>Sản phẩm<select value={batchForm.productId} onChange={(e) => setBatchForm((prev) => ({ ...prev, productId: e.target.value }))}><option value="">Chọn sản phẩm</option>{dashboardData.products.map((p) => <option key={p.id} value={p.id}>{p.skuCode}</option>)}</select></label>
-                <label>Mã lô<input value={batchForm.batchNumber} onChange={(e) => setBatchForm((prev) => ({ ...prev, batchNumber: e.target.value }))} /></label>
-                <label>Ngày sản xuất<input type="date" value={batchForm.manufactureDate} onChange={(e) => setBatchForm((prev) => ({ ...prev, manufactureDate: e.target.value }))} /></label>
-                <label>Ngày hết hạn<input type="date" value={batchForm.expiryDate} onChange={(e) => setBatchForm((prev) => ({ ...prev, expiryDate: e.target.value }))} /></label>
-              </div>
-            }
-            onSubmit={() => void runAndReload(() => createBatchRequest({ productId: Number(batchForm.productId), batchNumber: batchForm.batchNumber, manufactureDate: batchForm.manufactureDate || null, expiryDate: batchForm.expiryDate || null }), () => setBatchForm({ productId: '', batchNumber: '', manufactureDate: '', expiryDate: '' }))}
-            actionLabel="Tạo lô"
-            table={<SimpleTable headers={['ID', 'Sản phẩm', 'Mã lô', 'Ngày sản xuất', 'Ngày hết hạn']} rows={dashboardData.batches.map((b) => [b.id, b.productId, b.batchNumber, b.manufactureDate?.slice(0, 10) ?? '-', b.expiryDate?.slice(0, 10) ?? '-'])} />}
+          <BatchManagement
+            batches={dashboardData.batches}
+            products={dashboardData.products}
+            canManage={canManageMasters}
+            onReload={loadAll}
           />
         )}
 
         {activeView === 'inventory' && (
-          <section className="panel stack gap-md">
-            <h2>Tồn kho</h2>
-            <SimpleTable headers={['ID', 'Sản phẩm', 'Vị trí', 'Lô', 'Số lượng', 'Giữ chỗ']} rows={dashboardData.inventory.items.map((item) => [item.id, item.productId, item.locationId, item.batchId ?? '-', item.quantity, item.reservedQuantity])} />
-          </section>
+          <InventoryManagement
+            inventory={dashboardData.inventory.items}
+            products={dashboardData.products}
+            locations={dashboardData.locations}
+            batches={dashboardData.batches}
+            canManage={canManageMasters}
+            onReload={loadAll}
+          />
         )}
 
         {activeView === 'inbound' && (
-          <CrudSection
-            title="Phiếu nhập kho"
-            form={
-              <div className="form-grid">
-                <label>Số phiếu<input value={inboundForm.orderNumber} onChange={(e) => setInboundForm((prev) => ({ ...prev, orderNumber: e.target.value }))} /></label>
-                <label>Kho<select value={inboundForm.warehouseId} onChange={(e) => setInboundForm((prev) => ({ ...prev, warehouseId: e.target.value }))}><option value="">Chọn kho</option>{dashboardData.warehouses.map((w) => <option key={w.id} value={w.id}>{w.code}</option>)}</select></label>
-                <label>Sản phẩm<select value={inboundForm.productId} onChange={(e) => setInboundForm((prev) => ({ ...prev, productId: e.target.value }))}><option value="">Chọn sản phẩm</option>{dashboardData.products.map((p) => <option key={p.id} value={p.id}>{p.skuCode}</option>)}</select></label>
-                <label>Lô<select value={inboundForm.batchId} onChange={(e) => setInboundForm((prev) => ({ ...prev, batchId: e.target.value }))}><option value="">Không dùng lô</option>{dashboardData.batches.map((b) => <option key={b.id} value={b.id}>{b.batchNumber}</option>)}</select></label>
-                <label>Số lượng nhập<input type="number" value={inboundForm.orderedQty} onChange={(e) => setInboundForm((prev) => ({ ...prev, orderedQty: e.target.value }))} /></label>
-              </div>
-            }
-            onSubmit={() => void runAndReload(() => createInboundRequest({ orderNumber: inboundForm.orderNumber, warehouseId: Number(inboundForm.warehouseId), productId: Number(inboundForm.productId), batchId: inboundForm.batchId ? Number(inboundForm.batchId) : null, orderedQty: Number(inboundForm.orderedQty) }), () => setInboundForm({ orderNumber: '', warehouseId: '', productId: '', batchId: '', orderedQty: '10' }))}
-            actionLabel="Tạo phiếu nhập"
-            table={<OrderTable type="inbound" rows={dashboardData.inbound} onAction={(url) => runAndReload(() => executeWorkflowAction(url))} />}
+          <InboundManagement
+            inboundOrders={dashboardData.inbound}
+            warehouses={dashboardData.warehouses}
+            products={dashboardData.products}
+            canManage={canManageMasters}
+            canApprove={canApprove}
+            onReload={loadAll}
           />
         )}
 
         {activeView === 'outbound' && (
-          <CrudSection
-            title="Phiếu xuất kho"
-            form={
-              <div className="form-grid">
-                <label>Số phiếu<input value={outboundForm.orderNumber} onChange={(e) => setOutboundForm((prev) => ({ ...prev, orderNumber: e.target.value }))} /></label>
-                <label>Kho<select value={outboundForm.warehouseId} onChange={(e) => setOutboundForm((prev) => ({ ...prev, warehouseId: e.target.value }))}><option value="">Chọn kho</option>{dashboardData.warehouses.map((w) => <option key={w.id} value={w.id}>{w.code}</option>)}</select></label>
-                <label>Sản phẩm<select value={outboundForm.productId} onChange={(e) => setOutboundForm((prev) => ({ ...prev, productId: e.target.value }))}><option value="">Chọn sản phẩm</option>{dashboardData.products.map((p) => <option key={p.id} value={p.id}>{p.skuCode}</option>)}</select></label>
-                <label>Số lượng yêu cầu<input type="number" value={outboundForm.requestedQty} onChange={(e) => setOutboundForm((prev) => ({ ...prev, requestedQty: e.target.value }))} /></label>
-              </div>
-            }
-            onSubmit={() => void runAndReload(() => createOutboundRequest({ orderNumber: outboundForm.orderNumber, warehouseId: Number(outboundForm.warehouseId), productId: Number(outboundForm.productId), requestedQty: Number(outboundForm.requestedQty) }), () => setOutboundForm({ orderNumber: '', warehouseId: '', productId: '', requestedQty: '3' }))}
-            actionLabel="Tạo phiếu xuất"
-            table={<OrderTable type="outbound" rows={dashboardData.outbound} onAction={(url) => runAndReload(() => executeWorkflowAction(url))} />}
+          <OutboundManagement
+            outboundOrders={dashboardData.outbound}
+            warehouses={dashboardData.warehouses}
+            products={dashboardData.products}
+            canManage={canManageMasters}
+            canApprove={canApprove}
+            onReload={loadAll}
           />
         )}
 
         {activeView === 'transfer' && (
-          <CrudSection
-            title="Phiếu chuyển kho"
-            form={
-              <div className="form-grid">
-                <label>Số phiếu<input value={transferForm.orderNumber} onChange={(e) => setTransferForm((prev) => ({ ...prev, orderNumber: e.target.value }))} /></label>
-                <label>Từ kho<select value={transferForm.fromWarehouseId} onChange={(e) => setTransferForm((prev) => ({ ...prev, fromWarehouseId: e.target.value }))}><option value="">Chọn kho</option>{dashboardData.warehouses.map((w) => <option key={w.id} value={w.id}>{w.code}</option>)}</select></label>
-                <label>Đến kho<select value={transferForm.toWarehouseId} onChange={(e) => setTransferForm((prev) => ({ ...prev, toWarehouseId: e.target.value }))}><option value="">Chọn kho</option>{dashboardData.warehouses.map((w) => <option key={w.id} value={w.id}>{w.code}</option>)}</select></label>
-                <label>Sản phẩm<select value={transferForm.productId} onChange={(e) => setTransferForm((prev) => ({ ...prev, productId: e.target.value }))}><option value="">Chọn sản phẩm</option>{dashboardData.products.map((p) => <option key={p.id} value={p.id}>{p.skuCode}</option>)}</select></label>
-                <label>Số lượng chuyển<input type="number" value={transferForm.quantity} onChange={(e) => setTransferForm((prev) => ({ ...prev, quantity: e.target.value }))} /></label>
-              </div>
-            }
-            onSubmit={() => void runAndReload(() => createTransferRequest({ orderNumber: transferForm.orderNumber, fromWarehouseId: Number(transferForm.fromWarehouseId), toWarehouseId: Number(transferForm.toWarehouseId), productId: Number(transferForm.productId), quantity: Number(transferForm.quantity) }), () => setTransferForm({ orderNumber: '', fromWarehouseId: '', toWarehouseId: '', productId: '', quantity: '2' }))}
-            actionLabel="Tạo phiếu chuyển"
-            table={<TransferTable rows={dashboardData.transfer.items} onAction={(url) => runAndReload(() => executeWorkflowAction(url))} />}
+          <TransferManagement
+            transferOrders={dashboardData.transfer.items}
+            warehouses={dashboardData.warehouses}
+            products={dashboardData.products}
+            canManage={canManageMasters}
+            canApprove={canApprove}
+            onReload={loadAll}
           />
         )}
 
         {activeView === 'adjustment' && (
+          <AdjustmentManagement
+            adjustmentDocuments={dashboardData.adjustment.items}
+            warehouses={dashboardData.warehouses}
+            inventoryItems={dashboardData.inventory.items}
+            products={dashboardData.products}
+            locations={dashboardData.locations}
+            canManage={canManageMasters}
+            canApprove={canApprove}
+            onReload={loadAll}
+          />
+        )}
+
+        {activeView === 'users' && (
           <CrudSection
-            title="Phiếu điều chỉnh"
+            title="Quản lý người dùng"
             form={
               <div className="form-grid">
-                <label>Số chứng từ<input value={adjustmentForm.documentNumber} onChange={(e) => setAdjustmentForm((prev) => ({ ...prev, documentNumber: e.target.value }))} /></label>
-                <label>Kho<select value={adjustmentForm.warehouseId} onChange={(e) => setAdjustmentForm((prev) => ({ ...prev, warehouseId: e.target.value }))}><option value="">Chọn kho</option>{dashboardData.warehouses.map((w) => <option key={w.id} value={w.id}>{w.code}</option>)}</select></label>
-                <label>Tồn kho<select value={adjustmentForm.inventoryItemId} onChange={(e) => setAdjustmentForm((prev) => ({ ...prev, inventoryItemId: e.target.value }))}><option value="">Chọn dòng tồn kho</option>{dashboardData.inventory.items.map((item) => <option key={item.id} value={item.id}>#{item.id} - SP {item.productId}</option>)}</select></label>
-                <label>Số lượng điều chỉnh<input type="number" value={adjustmentForm.quantityDelta} onChange={(e) => setAdjustmentForm((prev) => ({ ...prev, quantityDelta: e.target.value }))} /></label>
+                <label>Tên đăng nhập<input value={userForm.username} onChange={(e) => setUserForm((prev) => ({ ...prev, username: e.target.value }))} /></label>
+                <label>Mật khẩu<input type="password" value={userForm.password} onChange={(e) => setUserForm((prev) => ({ ...prev, password: e.target.value }))} /></label>
+                <label>Vai trò<select value={userForm.role} onChange={(e) => setUserForm((prev) => ({ ...prev, role: e.target.value }))}><option value="Operator">Nhân viên vận hành</option><option value="Supervisor">Giám sát</option><option value="Admin">Quản trị viên</option></select></label>
+                <label>Trạng thái<select value={userForm.isActive ? 'active' : 'inactive'} onChange={(e) => setUserForm((prev) => ({ ...prev, isActive: e.target.value === 'active' }))}><option value="active">Đang hoạt động</option><option value="inactive">Ngừng hoạt động</option></select></label>
               </div>
             }
-            onSubmit={() => void runAndReload(() => createAdjustmentRequest({ documentNumber: adjustmentForm.documentNumber, warehouseId: Number(adjustmentForm.warehouseId), inventoryItemId: Number(adjustmentForm.inventoryItemId), quantityDelta: Number(adjustmentForm.quantityDelta) }), () => setAdjustmentForm({ documentNumber: '', warehouseId: '', inventoryItemId: '', quantityDelta: '1' }))}
-            actionLabel="Tạo phiếu điều chỉnh"
-            table={<AdjustmentTable rows={dashboardData.adjustment.items} onAction={(url) => runAndReload(() => executeWorkflowAction(url))} />}
+            onSubmit={() => void runAndReload(() => createUserRequest(userForm), () => setUserForm({ username: '', password: '', role: 'Operator', isActive: true }))}
+            actionLabel="Tạo người dùng"
+            canCreate={isAdmin}
+            readOnlyMessage="Chỉ quản trị viên mới được quản lý người dùng."
+            table={
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Tên đăng nhập</th>
+                      <th>Vai trò</th>
+                      <th>Trạng thái</th>
+                      <th>Ngày tạo</th>
+                      <th>Cập nhật quyền</th>
+                      <th>Đổi mật khẩu</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {users.length === 0 ? (
+                      <tr><td colSpan={7} className="empty">Chưa có dữ liệu người dùng.</td></tr>
+                    ) : users.map((user) => (
+                      <tr key={user.id}>
+                        <td>{user.id}</td>
+                        <td>{user.username}</td>
+                        <td>{roleMap[user.role] ?? user.role}</td>
+                        <td>{user.isActive ? 'Đang hoạt động' : 'Ngừng hoạt động'}</td>
+                        <td>{new Date(user.createdAt).toLocaleString('vi-VN')}</td>
+                        <td>
+                          <div className="action-group">
+                            <select defaultValue={user.role} onChange={(e) => void runAndReload(() => updateUserRequest(user.id, { role: e.target.value, isActive: user.isActive }))}>
+                              <option value="Operator">Operator</option>
+                              <option value="Supervisor">Supervisor</option>
+                              <option value="Admin">Admin</option>
+                            </select>
+                            <button className="ghost-btn" onClick={() => void runAndReload(() => updateUserRequest(user.id, { role: user.role, isActive: !user.isActive }))}>{user.isActive ? 'Khóa' : 'Mở khóa'}</button>
+                          </div>
+                        </td>
+                        <td>
+                          <div className="action-group">
+                            <input type="password" placeholder="Mật khẩu mới" value={passwordForm[user.id] ?? ''} onChange={(e) => setPasswordForm((prev) => ({ ...prev, [user.id]: e.target.value }))} />
+                            <button className="ghost-btn" onClick={() => void runAndReload(() => changeUserPasswordRequest(user.id, passwordForm[user.id] ?? ''), () => setPasswordForm((prev) => ({ ...prev, [user.id]: '' })))}>Lưu</button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            }
           />
         )}
       </main>

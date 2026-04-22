@@ -6,6 +6,7 @@ import {
   Package,
   ShieldCheck,
   Truck,
+  UserCog,
   Warehouse,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -20,7 +21,8 @@ export type ViewKey =
   | 'inbound'
   | 'outbound'
   | 'transfer'
-  | 'adjustment';
+  | 'adjustment'
+  | 'users';
 
 export const navItems: Array<{ key: ViewKey; label: string; icon: LucideIcon }> = [
   { key: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard },
@@ -33,7 +35,19 @@ export const navItems: Array<{ key: ViewKey; label: string; icon: LucideIcon }> 
   { key: 'outbound', label: 'Xuất kho', icon: Package },
   { key: 'transfer', label: 'Chuyển kho', icon: ArrowRightLeft },
   { key: 'adjustment', label: 'Điều chỉnh', icon: ClipboardList },
+  { key: 'users', label: 'Người dùng', icon: UserCog },
 ];
+
+export const canManageMasterData = (role: string) =>
+  role === 'Supervisor' || role === 'Admin';
+
+export const canApproveOperationalSteps = (role: string) =>
+  role === 'Supervisor' || role === 'Admin';
+
+export const canViewKpi = (role: string) =>
+  role === 'Supervisor' || role === 'Admin';
+
+export const canManageUsers = (role: string) => role === 'Admin';
 
 export const roleMap: Record<string, string> = {
   Admin: 'Quản trị viên',

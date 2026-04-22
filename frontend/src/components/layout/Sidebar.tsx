@@ -1,5 +1,5 @@
 import { LogOut } from 'lucide-react';
-import { navItems, roleMap, type ViewKey } from '../../config/constants';
+import { canManageMasterData, canManageUsers, navItems, roleMap, type ViewKey } from '../../config/constants';
 
 type SidebarProps = {
   activeView: ViewKey;
@@ -9,6 +9,18 @@ type SidebarProps = {
 };
 
 export function Sidebar({ activeView, role, onNavigate, onLogout }: SidebarProps) {
+  const visibleNavItems = navItems.filter((item) => {
+    if (['products', 'warehouses', 'locations', 'batches'].includes(item.key)) {
+      return canManageMasterData(role);
+    }
+
+    if (item.key === 'users') {
+      return canManageUsers(role);
+    }
+
+    return true;
+  });
+
   return (
     <aside className="sidebar">
       <div>
@@ -16,7 +28,7 @@ export function Sidebar({ activeView, role, onNavigate, onLogout }: SidebarProps
         <div className="role-chip">Vai trò: {roleMap[role] ?? role}</div>
       </div>
       <nav className="nav-list">
-        {navItems.map((item) => {
+        {visibleNavItems.map((item) => {
           const Icon = item.icon;
           return (
             <button key={item.key} className={`nav-item ${activeView === item.key ? 'active' : ''}`} onClick={() => onNavigate(item.key)}>

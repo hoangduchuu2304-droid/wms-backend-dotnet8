@@ -1,13 +1,22 @@
-import type { AdjustmentDocument } from '../../types';
+import type { AdjustmentDocument, LookupMaps } from '../../types';
+import { canApproveOperationalSteps } from '../../config/constants';
 import { formatStatus } from '../../lib/format';
 import { StatusBadge } from '../common/StatusBadge';
 
 type AdjustmentTableProps = {
   rows: AdjustmentDocument[];
   onAction: (url: string) => Promise<void>;
+  lookupMaps: LookupMaps;
+  role: string;
 };
 
-export function AdjustmentTable({ rows, onAction }: AdjustmentTableProps) {
+export function AdjustmentTable({ rows, onAction, lookupMaps, role }: AdjustmentTableProps) {
+  const getWarehouseLabel = (warehouseId: number) => {
+    const warehouse = lookupMaps.warehouseMap.get(warehouseId);
+    return warehouse ? `${warehouse.code} - ${warehouse.name}` : `#${warehouseId}`;
+  };
+
+  const canApprove = canApproveOperationalSteps(role);
   return (
     <div className="table-wrap">
       <table>
@@ -27,12 +36,18 @@ export function AdjustmentTable({ rows, onAction }: AdjustmentTableProps) {
             <tr key={row.id}>
               <td>{row.id}</td>
               <td>{row.documentNumber}</td>
-              <td>{row.warehouseId}</td>
+              <td>{getWarehouseLabel(row.warehouseId)}</td>
               <td><StatusBadge value={formatStatus('adjustment', row.status)} /></td>
               <td>
                 <div className="action-group">
-                  <button className="ghost-btn" onClick={() => onAction(`/AdjustmentDocuments/${row.id}/approve`)}>Duyệt</button>
-                  <button className="ghost-btn" onClick={() => onAction(`/AdjustmentDocuments/${row.id}/complete`)}>Hoàn thành</button>
+                  {canApprove ? (
+                    <>
+                      <button className="ghost-btn" onClick={() => onAction(`/AdjustmentDocuments/${row.id}/approve`)}>Duyệt</button>
+                      <button className="ghost-btn" onClick={() => onAction(`/AdjustmentDocuments/${row.id}/complete`)}>Hoàn thành</button>
+                    </>
+                  ) : (
+                    <span className="hint">Chỉ giám sát trở lên mới duyệt điều chỉnh.</span>
+                  )}
                 </div>
               </td>
             </tr>
