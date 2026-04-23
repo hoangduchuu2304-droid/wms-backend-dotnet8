@@ -4,7 +4,8 @@ import type { OutboundOrder } from '../types';
 type OutboundCreatePayload = {
   orderNumber: string;
   warehouseId: number;
-  requiredShipDate: string | null;
+  partnerId?: number | null;
+  requiredShipDate?: string | null;
   lines: Array<{
     productId: number;
     requestedQty: number;
@@ -22,7 +23,18 @@ export async function getOutboundByIdRequest(id: number) {
 }
 
 export async function createOutboundRequest(payload: OutboundCreatePayload) {
-  const { data } = await api.post<OutboundOrder>('/OutboundOrders', payload);
+  const normalizedPayload: OutboundCreatePayload = {
+    orderNumber: payload.orderNumber,
+    warehouseId: payload.warehouseId,
+    partnerId: payload.partnerId ?? null,
+    requiredShipDate: payload.requiredShipDate ?? null,
+    lines: payload.lines.map((line) => ({
+      productId: line.productId,
+      requestedQty: line.requestedQty,
+    })),
+  };
+
+  const { data } = await api.post<OutboundOrder>('/OutboundOrders', normalizedPayload);
   return data;
 }
 

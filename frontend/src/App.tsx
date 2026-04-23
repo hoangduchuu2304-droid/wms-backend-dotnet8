@@ -7,6 +7,7 @@ import { Topbar } from './components/layout/Topbar';
 import { canApproveOperationalSteps, canManageMasterData, canManageUsers, roleMap, type ViewKey } from './config/constants';
 import { useAsyncState } from './hooks/useAsyncState';
 import { storage } from './lib/storage';
+import { exportRowsToExcel } from './lib/exportExcel';
 import { DashboardPage } from './pages/DashboardPage';
 import { loginRequest, logoutRequest } from './services/authService';
 import { WarehouseManagement } from './components/warehouse/WarehouseManagement';
@@ -159,6 +160,113 @@ export default function App() {
     }
   };
 
+  const exportCurrentViewToExcel = () => {
+    const today = new Date().toISOString().slice(0, 10);
+
+    switch (activeView) {
+      case 'products':
+        exportRowsToExcel(`san-pham-${today}`, dashboardData.products.map((item) => ({
+          ID: item.id,
+          SKU: item.skuCode,
+          'Tên sản phẩm': item.name,
+          'Đơn vị tính': item.unitOfMeasure,
+          'Trạng thái': item.isActive ? 'Đang hoạt động' : 'Ngừng hoạt động',
+        })));
+        return;
+      case 'warehouses':
+        exportRowsToExcelCompatibleCsv(`kho-hang-${today}`, dashboardData.warehouses.map((item) => ({
+          ID: item.id,
+          'Mã': item.code,
+          'Tên kho': item.name,
+          'Địa chỉ': item.address,
+          'Trạng thái': item.isActive ? 'Đang hoạt động' : 'Ngừng hoạt động',
+        })));
+        return;
+      case 'locations':
+        exportRowsToExcelCompatibleCsv(`vi-tri-${today}`, dashboardData.locations.map((item) => ({
+          ID: item.id,
+          Kho: lookupMaps.warehouseMap.get(item.warehouseId)?.code ?? item.warehouseId,
+          Zone: item.zoneCode,
+          Aisle: item.aisleCode,
+          Rack: item.rackCode,
+          Level: item.levelCode,
+          Bin: item.binCode,
+          'Bị khóa': item.isBlocked ? 'Có' : 'Không',
+        })));
+        return;
+      case 'batches':
+        exportRowsToExcelCompatibleCsv(`lo-hang-${today}`, dashboardData.batches.map((item) => ({
+          ID: item.id,
+          'Sản phẩm': lookupMaps.productMap.get(item.productId)?.name ?? item.productId,
+          'Số lô': item.batchNumber,
+          'Ngày sản xuất': item.manufactureDate ?? '',
+          'Hạn sử dụng': item.expiryDate ?? '',
+        })));
+        return;
+      case 'inventory':
+        exportRowsToExcelCompatibleCsv(`ton-kho-${today}`, dashboardData.inventory.items.map((item) => ({
+          ID: item.id,
+          'Sản phẩm': lookupMaps.productMap.get(item.productId)?.name ?? item.productId,
+          'Vị trí': lookupMaps.locationMap.get(item.locationId)?.binCode ?? item.locationId,
+          'Lô hàng': item.batchId ? lookupMaps.batchMap.get(item.batchId)?.batchNumber ?? item.batchId : 'Không dùng lô',
+          'Số lượng tồn': item.quantity,
+          'Đã giữ chỗ': item.reservedQuantity,
+          'Khả dụng': item.quantity - item.reservedQuantity,
+        })));
+        return;
+      case 'inbound':
+        exportRowsToExcelCompatibleCsv(`nhap-kho-${today}`, dashboardData.inbound.map((item) => ({
+          ID: item.id,
+          'Mã phiếu': item.orderNumber,
+          Kho: lookupMaps.warehouseMap.get(item.warehouseId)?.code ?? item.warehouseId,
+          'Trạng thái': item.status,
+          'Ngày tạo': item.createdAt,
+          'Ngày dự kiến': item.expectedDate ?? '',
+        })));
+        return;
+      case 'outbound':
+        exportRowsToExcelCompatibleCsv(`xuat-kho-${today}`, dashboardData.outbound.map((item) => ({
+          ID: item.id,
+          'Mã phiếu': item.orderNumber,
+          Kho: lookupMaps.warehouseMap.get(item.warehouseId)?.code ?? item.warehouseId,
+          'Trạng thái': item.status,
+          'Ngày tạo': item.createdAt,
+          'Ngày giao dự kiến': item.requiredShipDate ?? '',
+        })));
+        return;
+      case 'transfer':
+        exportRowsToExcelCompatibleCsv(`chuyen-kho-${today}`, dashboardData.transfer.items.map((item) => ({
+          ID: item.id,
+          'Mã phiếu': item.orderNumber,
+          'Từ kho': lookupMaps.warehouseMap.get(item.fromWarehouseId)?.code ?? item.fromWarehouseId,
+          'Đến kho': lookupMaps.warehouseMap.get(item.toWarehouseId)?.code ?? item.toWarehouseId,
+          'Trạng thái': item.status,
+          'Ngày tạo': item.createdAt,
+        })));
+        return;
+      case 'adjustment':
+        exportRowsToExcelCompatibleCsv(`dieu-chinh-${today}`, dashboardData.adjustment.items.map((item) => ({
+          ID: item.id,
+          'Số chứng từ': item.documentNumber,
+          Kho: lookupMaps.warehouseMap.get(item.warehouseId)?.code ?? item.warehouseId,
+          'Trạng thái': item.status,
+          'Ngày tạo': item.createdAt,
+        })));
+        return;
+      case 'users':
+        exportRowsToExcelCompatibleCsv(`nguoi-dung-${today}`, users.map((item) => ({
+          ID: item.id,
+          'Tên đăng nhập': item.username,
+          'Vai trò': roleMap[item.role] ?? item.role,
+          'Trạng thái': item.isActive ? 'Đang hoạt động' : 'Ngừng hoạt động',
+          'Ngày tạo': item.createdAt,
+        })));
+        return;
+      default:
+        window.alert('Màn hình hiện tại chưa hỗ trợ export Excel.');
+    }
+  };
+
   const submitProductForm = async () => {
     if (editingProductId) {
       await runAndReload(
@@ -205,7 +313,7 @@ export default function App() {
       <Sidebar activeView={activeView} role={role} onNavigate={setActiveView} onLogout={logout} />
 
       <main className="content">
-        <Topbar onRefresh={() => void loadAll()} loading={loading} />
+        <Topbar onRefresh={() => void loadAll()} onExportExcel={exportCurrentViewToExcel} loading={loading} />
         <Alert message={error} />
 
         {activeView === 'dashboard' && <DashboardPage data={dashboardData} />}
@@ -320,16 +428,16 @@ export default function App() {
         )}
 
         {activeView === 'inbound' && (
-          <InboundManagement
-            inboundOrders={dashboardData.inbound}
-            warehouses={dashboardData.warehouses}
-            products={dashboardData.products}
-            canManage={canManageMasters}
-            canApprove={canApprove}
-            onReload={loadAll}
-          />
-        )}
-
+  <InboundManagement
+    inboundOrders={dashboardData.inbound}
+    warehouses={dashboardData.warehouses}
+    products={dashboardData.products}
+    batches={dashboardData.batches}
+    canManage={canManageMasters}
+    canApprove={canApprove}
+    onReload={loadAll}
+  />
+)}
         {activeView === 'outbound' && (
           <OutboundManagement
             outboundOrders={dashboardData.outbound}

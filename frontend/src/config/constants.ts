@@ -56,34 +56,40 @@ export const roleMap: Record<string, string> = {
 };
 
 export const inboundStatusMap: Record<number, string> = {
-  0: 'Nháp',
-  1: 'Đã xác nhận',
-  2: 'Đang nhận',
+  1: 'Nháp',
+  2: 'Đã xác nhận',
   3: 'Nhận một phần',
-  4: 'Đã đưa vào kho',
-  5: 'Hoàn thành',
+  4: 'Đang nhận',
+  5: 'Đã đưa vào kho',
+  6: 'Hoàn thành',
+  7: 'Đã hủy',
 };
 
 export const outboundStatusMap: Record<number, string> = {
-  0: 'Nháp',
-  1: 'Đã xác nhận',
-  2: 'Đang cấp phát',
+  1: 'Nháp',
+  2: 'Đã xác nhận',
   3: 'Cấp phát một phần',
-  4: 'Đã cấp phát',
-  5: 'Xuất một phần',
-  6: 'Đã xuất',
-  7: 'Hoàn thành',
+  4: 'Đang cấp phát',
+  5: 'Đã cấp phát',
+  6: 'Xuất một phần',
+  7: 'Đang lấy hàng',
+  8: 'Đã đóng gói',
+  9: 'Đã xuất hàng',
+  10: 'Hoàn thành',
+  11: 'Đã hủy',
 };
 
 export const transferStatusMap: Record<number, string> = {
-  0: 'Nháp',
-  1: 'Đã xác nhận',
-  2: 'Đang vận chuyển',
-  3: 'Hoàn thành',
+  1: 'Nháp',
+  2: 'Đã xác nhận',
+  3: 'Đang chuyển',
+  4: 'Hoàn thành',
+  5: 'Đã hủy',
 };
 
 export const adjustmentStatusMap: Record<number, string> = {
-  0: 'Nháp',
-  1: 'Đã duyệt',
-  2: 'Hoàn thành',
+  1: 'Nháp',
+  2: 'Đã duyệt',
+  3: 'Hoàn thành',
+  4: 'Đã hủy',
 };

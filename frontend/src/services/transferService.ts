@@ -22,7 +22,17 @@ export async function getTransferByIdRequest(id: number) {
 }
 
 export async function createTransferRequest(payload: TransferCreatePayload) {
-  const { data } = await api.post<TransferOrder>('/TransferOrders', payload);
+  const normalizedPayload: TransferCreatePayload = {
+    orderNumber: payload.orderNumber,
+    fromWarehouseId: payload.fromWarehouseId,
+    toWarehouseId: payload.toWarehouseId,
+    lines: payload.lines.map((line) => ({
+      productId: line.productId,
+      quantity: line.quantity,
+    })),
+  };
+
+  const { data } = await api.post<TransferOrder>('/TransferOrders', normalizedPayload);
   return data;
 }
 

@@ -65,7 +65,7 @@ export function OutboundManagement({
   const formatDate = (value?: string | null) => value?.slice(0, 10) ?? '-';
 
   const sorted = useMemo(
-    () => [...outboundOrders].sort((a, b) => b.id - a.id),
+    () => [...outboundOrders].sort((a, b) => Number(b.id) - Number(a.id)),
     [outboundOrders],
   );
 
@@ -77,20 +77,54 @@ export function OutboundManagement({
     return 'Lỗi';
   };
 
+  const resetForm = () => {
+    setForm(emptyForm);
+  };
+
+  const validateForm = () => {
+    if (!form.orderNumber.trim()) return 'Mã phiếu là bắt buộc.';
+    if (!form.warehouseId) return 'Bạn phải chọn kho.';
+    if (form.lines.length === 0) return 'Phiếu xuất phải có ít nhất 1 dòng hàng.';
+
+    for (const line of form.lines) {
+      if (!line.productId) return 'Bạn phải chọn sản phẩm cho tất cả dòng hàng.';
+      if (line.requestedQty <= 0) return 'Số lượng yêu cầu phải lớn hơn 0.';
+    }
+
+    return '';
+  };
+
+  const refreshSelectedIfNeeded = async (id: number) => {
+    if (selected?.id === id) {
+      const refreshed = await getOutboundByIdRequest(id);
+      setSelected(refreshed);
+    }
+  };
+
   const handleCreate = async () => {
     try {
       setLoading(true);
       setError('');
 
+      const validationMessage = validateForm();
+      if (validationMessage) {
+        setError(validationMessage);
+        return;
+      }
+
       await createOutboundRequest({
-        orderNumber: form.orderNumber,
+        orderNumber: form.orderNumber.trim(),
         warehouseId: form.warehouseId,
+        partnerId: null,
         requiredShipDate: form.requiredShipDate || null,
-        lines: form.lines,
+        lines: form.lines.map((line) => ({
+          productId: line.productId,
+          requestedQty: line.requestedQty,
+        })),
       });
 
       await onReload();
-      setForm(emptyForm);
+      resetForm();
     } catch (err) {
       setError(extractError(err));
     } finally {
@@ -117,6 +151,7 @@ export function OutboundManagement({
       setError('');
       await confirmOutboundRequest(id);
       await onReload();
+      await refreshSelectedIfNeeded(id);
     } catch (err) {
       setError(extractError(err));
     } finally {
@@ -130,6 +165,7 @@ export function OutboundManagement({
       setError('');
       await allocateOutboundRequest(id);
       await onReload();
+      await refreshSelectedIfNeeded(id);
     } catch (err) {
       setError(extractError(err));
     } finally {
@@ -143,6 +179,7 @@ export function OutboundManagement({
       setError('');
       await shipOutboundRequest(id);
       await onReload();
+      await refreshSelectedIfNeeded(id);
     } catch (err) {
       setError(extractError(err));
     } finally {
@@ -156,6 +193,7 @@ export function OutboundManagement({
       setError('');
       await completeOutboundRequest(id);
       await onReload();
+      await refreshSelectedIfNeeded(id);
     } catch (err) {
       setError(extractError(err));
     } finally {
@@ -166,15 +204,29 @@ export function OutboundManagement({
   const updateLine = (index: number, field: keyof LineForm, value: number) => {
     const newLines = [...form.lines];
     newLines[index] = { ...newLines[index], [field]: value };
-    setForm({ ...form, lines: newLines });
+    setForm((prev) => ({ ...prev, lines: newLines }));
+  };
+
+  const addLine = () => {
+    setForm((prev) => ({
+      ...prev,
+      lines: [...prev.lines, { productId: 0, requestedQty: 0 }],
+    }));
+  };
+
+  const removeLine = (index: number) => {
+    setForm((prev) => ({
+      ...prev,
+      lines: prev.lines.filter((_, i) => i !== index),
+    }));
   };
 
   return (
     <CrudSection
       title="Xuất kho"
-      actionLabel="Tạo phiếu xuất"
+      actionLabel={loading ? 'Đang xử lý...' : 'Tạo phiếu xuất'}
       onSubmit={() => void handleCreate()}
-      canCreate={canManage}
+      canCreate={canManage && !loading}
       readOnlyMessage="Chỉ Supervisor/Admin mới thao tác tạo phiếu xuất."
       form={
         <div className="stack gap-md">
@@ -185,7 +237,7 @@ export function OutboundManagement({
               Mã phiếu
               <input
                 value={form.orderNumber}
-                onChange={(e) => setForm({ ...form, orderNumber: e.target.value })}
+                onChange={(e) => setForm((prev) => ({ ...prev, orderNumber: e.target.value }))}
               />
             </label>
 
@@ -193,7 +245,7 @@ export function OutboundManagement({
               Kho
               <select
                 value={form.warehouseId}
-                onChange={(e) => setForm({ ...form, warehouseId: Number(e.target.value) })}
+                onChange={(e) => setForm((prev) => ({ ...prev, warehouseId: Number(e.target.value) }))}
               >
                 <option value={0}>Chọn kho</option>
                 {warehouses.map((w) => (
@@ -209,7 +261,7 @@ export function OutboundManagement({
               <input
                 type="date"
                 value={form.requiredShipDate}
-                onChange={(e) => setForm({ ...form, requiredShipDate: e.target.value })}
+                onChange={(e) => setForm((prev) => ({ ...prev, requiredShipDate: e.target.value }))}
               />
             </label>
           </div>
@@ -232,22 +284,28 @@ export function OutboundManagement({
 
               <input
                 type="number"
+                min={1}
                 placeholder="Số lượng yêu cầu"
                 value={line.requestedQty}
                 onChange={(e) => updateLine(idx, 'requestedQty', Number(e.target.value))}
               />
+
+              <button
+                type="button"
+                className="ghost-btn"
+                onClick={() => removeLine(idx)}
+                disabled={loading || form.lines.length === 1}
+              >
+                Xóa dòng
+              </button>
             </div>
           ))}
 
           <button
             type="button"
             className="ghost-btn"
-            onClick={() =>
-              setForm({
-                ...form,
-                lines: [...form.lines, { productId: 0, requestedQty: 0 }],
-              })
-            }
+            onClick={addLine}
+            disabled={loading}
           >
             + Thêm dòng
           </button>
@@ -258,7 +316,7 @@ export function OutboundManagement({
               <p><b>ID:</b> {selected.id}</p>
               <p><b>Mã:</b> {selected.orderNumber}</p>
               <p><b>Kho:</b> {warehouseMap.get(selected.warehouseId)?.code} - {warehouseMap.get(selected.warehouseId)?.name}</p>
-              <p><b>Trạng thái:</b> {formatStatus('outbound', selected.status)}</p>
+              <p><b>Trạng thái:</b> {selected.status} - {formatStatus('outbound', selected.status)}</p>
               <p><b>Ngày tạo:</b> {formatDate(selected.createdAt)}</p>
               <p><b>Ngày giao dự kiến:</b> {formatDate(selected.requiredShipDate)}</p>
 
@@ -304,34 +362,34 @@ export function OutboundManagement({
                     <td>{o.id}</td>
                     <td>{o.orderNumber}</td>
                     <td>{warehouseMap.get(o.warehouseId)?.code} - {warehouseMap.get(o.warehouseId)?.name}</td>
-                    <td>{formatStatus('outbound', o.status)}</td>
+                    <td>{o.status} - {formatStatus('outbound', o.status)}</td>
                     <td>{formatDate(o.createdAt)}</td>
                     <td>
                       <div className="action-group">
-                        <button className="ghost-btn" onClick={() => void handleView(o.id)}>
+                        <button className="ghost-btn" onClick={() => void handleView(o.id)} disabled={loading}>
                           Xem
                         </button>
 
-                        {o.status === 0 && canManage && (
-                          <button className="ghost-btn" onClick={() => void handleConfirm(o.id)}>
+                        {o.status === 1 && canManage && (
+                          <button className="ghost-btn" onClick={() => void handleConfirm(o.id)} disabled={loading}>
                             Xác nhận
                           </button>
                         )}
 
-                        {o.status === 1 && canManage && (
-                          <button className="ghost-btn" onClick={() => void handleAllocate(o.id)}>
+                        {o.status === 2 && canManage && (
+                          <button className="ghost-btn" onClick={() => void handleAllocate(o.id)} disabled={loading}>
                             Cấp phát
                           </button>
                         )}
 
-                        {canApprove && (
-                          <button className="ghost-btn" onClick={() => void handleShip(o.id)}>
+                        {o.status === 5 && canApprove && (
+                          <button className="ghost-btn" onClick={() => void handleShip(o.id)} disabled={loading}>
                             Xuất hàng
                           </button>
                         )}
 
-                        {canApprove && (
-                          <button className="ghost-btn" onClick={() => void handleComplete(o.id)}>
+                        {o.status === 9 && canApprove && (
+                          <button className="ghost-btn" onClick={() => void handleComplete(o.id)} disabled={loading}>
                             Hoàn thành
                           </button>
                         )}
